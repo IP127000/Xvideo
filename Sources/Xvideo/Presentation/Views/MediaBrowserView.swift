@@ -26,7 +26,7 @@ struct MediaBrowserView: View {
                 )
             }
         }
-        .background(CinemaTheme.appBackground)
+        .background(LuxuryBackdrop())
     }
 }
 
@@ -55,14 +55,17 @@ private struct MovieListBrowserView: View {
                 LoadingStateView(title: "正在加载片库", subtitle: "优先读取本地缓存，必要时连接数据源")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if library.movies.isEmpty {
-                ContentUnavailableView("暂无内容", systemImage: "film.stack", description: Text("可以换个分类或关键词试试。"))
-                    .foregroundStyle(CinemaTheme.textSecondary)
+                LuxuryEmptyState(
+                    title: library.hasActiveVideoSource ? "暂未找到影片" : "开启你的私人影院",
+                    subtitle: library.hasActiveVideoSource ? "尝试其他分类或关键词，新的故事也许就在下一页。" : "配置一个视频源后，Xvideo 会为你整理专属片库。",
+                    systemImage: library.hasActiveVideoSource ? "film.stack" : "sparkles.tv"
+                )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 GeometryReader { containerProxy in
                     ZStack(alignment: .topLeading) {
                         ScrollView {
-                            VStack(alignment: .leading, spacing: 28) {
+                            VStack(alignment: .leading, spacing: 34) {
                                 if library.isShowingSearchResults {
                                     SearchResultsGrid(
                                         movies: library.movies,
@@ -74,15 +77,15 @@ private struct MovieListBrowserView: View {
                                         clearDetailPreview: clearCardDetailPreview,
                                         playMovie: playMovieFromCard
                                     )
-                                    .padding(.horizontal, 24)
-                                    .padding(.top, 22)
+                                    .padding(.horizontal, 28)
+                                    .padding(.top, 26)
                                 } else {
                                     if let spotlightMovie {
                                         SpotlightHero(movie: spotlightMovie) {
                                             playMovie(spotlightMovie)
                                         }
-                                            .padding(.horizontal, 24)
-                                            .padding(.top, 22)
+                                            .padding(.horizontal, 28)
+                                            .padding(.top, 26)
                                     }
 
                                     if !watchProgress.items.isEmpty {
@@ -114,7 +117,7 @@ private struct MovieListBrowserView: View {
                                         clearDetailPreview: clearCardDetailPreview,
                                         playMovie: playMovieFromCard
                                     )
-                                    .padding(.horizontal, 24)
+                                    .padding(.horizontal, 28)
                                 }
 
                                 if library.isLoadingList {
@@ -124,7 +127,7 @@ private struct MovieListBrowserView: View {
                                         .padding(.vertical, 16)
                                 }
                             }
-                            .padding(.bottom, 32)
+                            .padding(.bottom, 42)
                             .background(alignment: .top) {
                                 scrollOffsetReader
                             }
@@ -162,7 +165,7 @@ private struct MovieListBrowserView: View {
                     closePanel: { isFilterPanelManuallyOpened = false }
                 )
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, 28)
                     .padding(.top, headerHeight + 10)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                     .zIndex(200)
@@ -185,11 +188,13 @@ private struct MovieListBrowserView: View {
     }
 
     private var browserHeader: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    LuxuryEyebrow(text: "Xvideo Curated Selection")
+
                     Text(library.currentTitle)
-                        .font(.system(size: 34, weight: .black, design: .rounded))
+                        .font(.system(size: 34, weight: .bold, design: .serif))
                         .foregroundStyle(CinemaTheme.textPrimary)
                         .lineLimit(1)
 
@@ -212,16 +217,9 @@ private struct MovieListBrowserView: View {
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 14, weight: .semibold))
-                        .frame(width: 34, height: 32)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(CinemaTheme.textPrimary)
-                .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 8))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(CinemaTheme.separator, lineWidth: 1)
-                }
+                .buttonStyle(LuxuryIconButtonStyle())
                 .help("刷新")
 
                 if library.canRequestMoreForCurrentSelection {
@@ -230,15 +228,8 @@ private struct MovieListBrowserView: View {
                         Task { await library.openFilterSearch(for: library.selectedCategory) }
                     } label: {
                         MoreFilterLabel()
-                            .frame(width: 74, height: 32)
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(headerMoreForeground)
-                    .background(headerMoreBackground, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(headerMoreBorder, lineWidth: 1)
-                    }
+                    .buttonStyle(LuxurySecondaryButtonStyle(compact: true))
                     .onHover { isHoveringHeaderMore = $0 }
                     .help("打开筛选搜索")
                     .disabled(library.isLoadingList)
@@ -251,15 +242,18 @@ private struct MovieListBrowserView: View {
             }
 
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 20)
-        .padding(.bottom, 16)
+        .padding(.horizontal, 28)
+        .padding(.top, 22)
+        .padding(.bottom, 17)
         .background {
             Rectangle()
                 .fill(CinemaTheme.headerBackground)
                 .overlay(alignment: .bottom) {
-                    Rectangle()
-                        .fill(CinemaTheme.separator)
+                    LinearGradient(
+                        colors: [.clear, CinemaTheme.goldLine, .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
                         .frame(height: 1)
                 }
         }
@@ -378,23 +372,7 @@ private struct MovieListBrowserView: View {
     }
 
     private var browserBackdrop: some View {
-        ZStack(alignment: .topTrailing) {
-            CinemaTheme.appBackground
-            RadialGradient(
-                colors: [CinemaTheme.accent.opacity(0.2), .clear],
-                center: .topTrailing,
-                startRadius: 40,
-                endRadius: 760
-            )
-            .allowsHitTesting(false)
-            RadialGradient(
-                colors: [CinemaTheme.teal.opacity(0.12), .clear],
-                center: .bottomLeading,
-                startRadius: 40,
-                endRadius: 620
-            )
-            .allowsHitTesting(false)
-        }
+        LuxuryBackdrop()
     }
 
     private var headerMoreBackground: Color {
@@ -420,15 +398,15 @@ private struct MovieListBrowserView: View {
 
     private var headerSubtitle: String {
         if library.isShowingSearchResults {
-            return "\(library.total) 条匹配结果"
+            return "\(library.total.formatted()) 条匹配结果"
         }
         if shouldShowFilterPanel {
             return filterSummary
         }
         if library.isShowingPreview {
-            return "大屏浏览模式 · 点击影片在上方查看详情"
+            return "沉浸式浏览 · 单击影片查看详情，双击直接播放"
         }
-        return "\(library.total) 条结果"
+        return "\(library.total.formatted()) 条结果"
     }
 
     private var filterSummary: String {
@@ -449,7 +427,7 @@ private struct SearchField: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(isFocused ? CinemaTheme.accentHot : CinemaTheme.textSecondary)
+                .foregroundStyle(isFocused ? CinemaTheme.accentHot : CinemaTheme.textTertiary)
 
             TextField("搜索影片、演员或关键词", text: $searchDraft)
                 .textFieldStyle(.plain)
@@ -473,12 +451,12 @@ private struct SearchField: View {
                 .foregroundStyle(CinemaTheme.textSecondary)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 13)
+        .frame(height: 42)
+        .background(Color.black.opacity(0.22), in: RoundedRectangle(cornerRadius: CinemaTheme.controlRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(isFocused ? CinemaTheme.accent.opacity(0.7) : CinemaTheme.separator, lineWidth: 1)
+            RoundedRectangle(cornerRadius: CinemaTheme.controlRadius, style: .continuous)
+                .stroke(isFocused ? CinemaTheme.goldLine : CinemaTheme.separator, lineWidth: isFocused ? 1.2 : 0.8)
         }
         .animation(.easeOut(duration: 0.12), value: isFocused)
     }
@@ -489,19 +467,25 @@ private struct LoadingStateView: View {
     let subtitle: String
 
     var body: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-                .controlSize(.large)
-                .tint(CinemaTheme.accentHot)
+        VStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .stroke(CinemaTheme.separator, lineWidth: 1)
+                    .frame(width: 70, height: 70)
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(CinemaTheme.accentHot)
+            }
 
             Text(title)
-                .font(.title3.weight(.bold))
+                .font(.system(size: 22, weight: .bold, design: .serif))
                 .foregroundStyle(CinemaTheme.textPrimary)
 
             Text(subtitle)
                 .font(.callout)
                 .foregroundStyle(CinemaTheme.textSecondary)
         }
+        .padding(32)
     }
 }
 
@@ -549,12 +533,12 @@ private struct ChildCategoryControl: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(isSelected ? .white : CinemaTheme.textPrimary)
+            .foregroundStyle(isSelected ? CinemaTheme.accentHot : CinemaTheme.textPrimary)
             .background(titleBackground)
             .onHover { isHoveringTitle = $0 }
 
             Rectangle()
-                .fill(isSelected ? .white.opacity(0.2) : CinemaTheme.separator)
+                .fill(isSelected ? CinemaTheme.goldLine : CinemaTheme.separator)
                 .frame(width: 1, height: 22)
 
             Button(action: openFilter) {
@@ -568,11 +552,11 @@ private struct ChildCategoryControl: View {
             .onHover { isHoveringFilter = $0 }
             .help("打开\(category.typeName)筛选搜索")
         }
-        .background(containerBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(containerBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(isSelected ? .white.opacity(0.12) : CinemaTheme.separator, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(isSelected ? CinemaTheme.goldLine : CinemaTheme.separator, lineWidth: 0.8)
         }
         .animation(.easeOut(duration: 0.12), value: isHoveringTitle)
         .animation(.easeOut(duration: 0.12), value: isHoveringFilter)
@@ -581,7 +565,13 @@ private struct ChildCategoryControl: View {
 
     private var containerBackground: some ShapeStyle {
         if isSelected {
-            return AnyShapeStyle(CinemaTheme.redGradient)
+            return AnyShapeStyle(
+                LinearGradient(
+                    colors: [CinemaTheme.accent.opacity(0.2), CinemaTheme.elevatedBackground],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
         }
         return AnyShapeStyle(CinemaTheme.elevatedBackground)
     }
@@ -595,14 +585,14 @@ private struct ChildCategoryControl: View {
 
     private var filterBackground: Color {
         if isHoveringFilter {
-            return isSelected ? .white.opacity(0.2) : CinemaTheme.accent
+            return isSelected ? CinemaTheme.accent.opacity(0.2) : CinemaTheme.accent.opacity(0.18)
         }
         return isSelected ? .clear : CinemaTheme.softBackground
     }
 
     private var filterForeground: Color {
         if isSelected || isHoveringFilter {
-            return .white
+            return CinemaTheme.accentHot
         }
         return CinemaTheme.textSecondary
     }
@@ -614,11 +604,14 @@ private struct FilterSearchPanel: View {
     let closePanel: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 15) {
             HStack(spacing: 12) {
-                Label("筛选搜索", systemImage: "line.3.horizontal.decrease.circle")
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(CinemaTheme.textPrimary)
+                VStack(alignment: .leading, spacing: 4) {
+                    LuxuryEyebrow(text: "Refine Collection", systemImage: "slider.horizontal.3")
+                    Text("筛选片库")
+                        .font(.system(size: 21, weight: .bold, design: .serif))
+                        .foregroundStyle(CinemaTheme.textPrimary)
+                }
 
                 Spacer()
 
@@ -627,13 +620,7 @@ private struct FilterSearchPanel: View {
                         .font(.system(size: 12, weight: .bold))
                         .frame(width: 28, height: 28)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(CinemaTheme.textSecondary)
-                .background(CinemaTheme.softBackground, in: RoundedRectangle(cornerRadius: 8))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(CinemaTheme.separator, lineWidth: 1)
-                }
+                .buttonStyle(LuxuryIconButtonStyle())
                 .help("关闭筛选搜索")
             }
 
@@ -684,12 +671,13 @@ private struct FilterSearchPanel: View {
                 .disabled(library.filterYear.isEmpty && library.filterArea.isEmpty)
             }
         }
-        .padding(12)
-        .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 8))
+        .padding(18)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: CinemaTheme.panelRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(CinemaTheme.separator, lineWidth: 1)
+            RoundedRectangle(cornerRadius: CinemaTheme.panelRadius, style: .continuous)
+                .stroke(CinemaTheme.panelBorder, lineWidth: 0.9)
         }
+        .shadow(color: .black.opacity(0.44), radius: 34, y: 20)
     }
 
     private func filterRow<Content: View>(
@@ -718,11 +706,11 @@ private struct FilterSearchPanel: View {
                 .frame(minWidth: 44)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(isSelected ? Color.white : CinemaTheme.textSecondary)
-        .background(isSelected ? AnyShapeStyle(CinemaTheme.redGradient) : AnyShapeStyle(CinemaTheme.softBackground), in: Capsule())
+        .foregroundStyle(isSelected ? Color.black.opacity(0.76) : CinemaTheme.textSecondary)
+        .background(isSelected ? AnyShapeStyle(CinemaTheme.goldGradient) : AnyShapeStyle(CinemaTheme.softBackground), in: Capsule())
         .overlay {
             Capsule()
-                .stroke(isSelected ? Color.white.opacity(0.12) : CinemaTheme.separator, lineWidth: 1)
+                .stroke(isSelected ? Color.white.opacity(0.2) : CinemaTheme.separator, lineWidth: 0.8)
         }
     }
 }
@@ -732,88 +720,99 @@ private struct SpotlightHero: View {
     let playMovie: () -> Void
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            heroPoster
+        ZStack {
+            MovieArtworkBackdrop(url: movie.posterURL)
 
             LinearGradient(
-                colors: [.black.opacity(0.04), .black.opacity(0.38), .black.opacity(0.94)],
-                startPoint: .top,
-                endPoint: .bottom
+                colors: [.black.opacity(0.34), .black.opacity(0.76), .black.opacity(0.94)],
+                startPoint: .topTrailing,
+                endPoint: .bottomLeading
             )
 
             LinearGradient(
-                colors: [.black.opacity(0.82), .clear],
+                colors: [Color.black.opacity(0.94), Color.black.opacity(0.58), .clear],
                 startPoint: .leading,
                 endPoint: .trailing
             )
 
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 8) {
-                    Badge(text: movie.vodRemarks ?? "最新推荐", color: CinemaTheme.accentHot)
-                    Badge(text: "评分 \(movie.scoreText)", color: CinemaTheme.gold)
-                    if let typeName = movie.typeName?.nilIfBlank {
-                        Badge(text: typeName, color: CinemaTheme.teal)
+            RadialGradient(
+                colors: [CinemaTheme.gold.opacity(0.16), .clear],
+                center: .topTrailing,
+                startRadius: 30,
+                endRadius: 440
+            )
+
+            HStack(spacing: 28) {
+                VStack(alignment: .leading, spacing: 15) {
+                    LuxuryEyebrow(text: "Featured Presentation", systemImage: "diamond.fill")
+
+                    HStack(spacing: 8) {
+                        Badge(text: movie.vodRemarks ?? "本期甄选", color: CinemaTheme.accentHot)
+                        Badge(text: "评分 \(movie.scoreText)", color: CinemaTheme.gold)
+                        if let typeName = movie.typeName?.nilIfBlank {
+                            Badge(text: typeName, color: CinemaTheme.teal)
+                        }
+                    }
+
+                    Text(movie.vodName)
+                        .font(.system(size: 44, weight: .bold, design: .serif))
+                        .foregroundStyle(CinemaTheme.textPrimary)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.76)
+                        .multilineTextAlignment(.leading)
+
+                    if !metadataText.isEmpty {
+                        Text(metadataText.uppercased())
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .tracking(0.8)
+                            .foregroundStyle(CinemaTheme.textSecondary)
+                            .lineLimit(1)
+                    }
+
+                    Text(movie.summary)
+                        .font(.system(size: 14, weight: .regular, design: .rounded))
+                        .foregroundStyle(CinemaTheme.textSecondary)
+                        .lineSpacing(5)
+                        .lineLimit(3)
+                        .frame(maxWidth: 610, alignment: .leading)
+
+                    HStack(spacing: 12) {
+                        Button(action: playMovie) {
+                            Label("开始播放", systemImage: "play.fill")
+                        }
+                        .buttonStyle(LuxuryPrimaryButtonStyle())
+                        .help("进入播放页")
+
+                        HStack(spacing: 7) {
+                            Image(systemName: "cursorarrow.click.2")
+                            Text("单击海报查看详情")
+                        }
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(CinemaTheme.textTertiary)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                Text(movie.vodName)
-                    .font(.system(size: 46, weight: .black, design: .rounded))
-                    .foregroundStyle(CinemaTheme.textPrimary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .stroke(CinemaTheme.goldLine, lineWidth: 1)
+                        .frame(width: 230, height: 326)
+                        .offset(x: 10, y: 8)
 
-                Text(metadataText)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(CinemaTheme.textSecondary)
-                    .lineLimit(1)
-
-                Text(movie.summary)
-                    .font(.body)
-                    .foregroundStyle(CinemaTheme.textSecondary)
-                    .lineLimit(3)
-                    .frame(maxWidth: 620, alignment: .leading)
-
-                Button(action: playMovie) {
-                    Label("开始播放", systemImage: "play.fill")
-                        .font(.headline.weight(.bold))
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
+                    PosterView(url: movie.posterURL, width: 230, height: 326)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.white)
-                .background(CinemaTheme.redGradient, in: RoundedRectangle(cornerRadius: 8))
-                .help("进入播放页")
+                .rotation3DEffect(.degrees(-3.5), axis: (x: 0, y: 1, z: 0))
+                .padding(.trailing, 14)
             }
-            .padding(28)
+            .padding(32)
         }
-        .frame(maxWidth: .infinity, minHeight: 360, maxHeight: 420)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 390, maxHeight: 440)
+        .clipShape(RoundedRectangle(cornerRadius: CinemaTheme.heroRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color.white.opacity(0.13), lineWidth: 1)
+            RoundedRectangle(cornerRadius: CinemaTheme.heroRadius, style: .continuous)
+                .stroke(CinemaTheme.panelBorder, lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.36), radius: 26, x: 0, y: 18)
-    }
-
-    private var heroPoster: some View {
-        HStack {
-            Spacer()
-            PosterView(url: movie.posterURL, width: 270, height: 382)
-                .padding(.trailing, 52)
-                .rotation3DEffect(.degrees(-4), axis: (x: 0, y: 1, z: 0))
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            LinearGradient(
-                colors: [
-                    CinemaTheme.elevatedBackground,
-                    CinemaTheme.accent.opacity(0.28),
-                    CinemaTheme.gold.opacity(0.12)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
+        .shadow(color: .black.opacity(0.52), radius: 32, x: 0, y: 20)
     }
 
     private var metadataText: String {
@@ -840,8 +839,11 @@ private struct MovieRail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
+                Capsule()
+                    .fill(CinemaTheme.goldGradient)
+                    .frame(width: 24, height: 2)
                 Text(title)
-                    .font(.title2.weight(.black))
+                    .font(.system(size: 24, weight: .bold, design: .serif))
                     .foregroundStyle(CinemaTheme.textPrimary)
                 Text(subtitle)
                     .font(.callout)
@@ -855,33 +857,33 @@ private struct MovieRail: View {
                         .padding(.vertical, 7)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(canShuffle ? CinemaTheme.textPrimary : CinemaTheme.textTertiary)
-                .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 8))
+                .foregroundStyle(canShuffle ? CinemaTheme.accentHot : CinemaTheme.textTertiary)
+                .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(CinemaTheme.separator, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(CinemaTheme.separator, lineWidth: 0.8)
                 }
                 .disabled(!canShuffle)
                 .help(canShuffle ? "换一批精选影片" : "暂无更多精选影片")
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 28)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 14) {
+                LazyHStack(spacing: 16) {
                     ForEach(movies) { movie in
                         MoviePosterCard(
                             movie: movie,
                             isSelected: selectedMovieID == movie.id,
-                            width: 150,
-                            posterHeight: 214,
+                            width: 156,
+                            posterHeight: 222,
                             openMovie: openMovie,
                             showDetailPreview: showDetailPreview,
                             playMovie: playMovie
                         )
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 4)
+                .padding(.horizontal, 28)
+                .padding(.bottom, 6)
             }
         }
     }
@@ -900,11 +902,11 @@ private struct MoviePosterGrid: View {
     let playMovie: (VodItem) -> Void
 
     private let columns = [
-        GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 16)
+        GridItem(.adaptive(minimum: 156, maximum: 196), spacing: 18)
     ]
     private let rowCount = 2
-    private let minimumColumnWidth: CGFloat = 150
-    private let columnSpacing: CGFloat = 16
+    private let minimumColumnWidth: CGFloat = 156
+    private let columnSpacing: CGFloat = 18
 
     @State private var batchIndex = 0
     @State private var gridWidth: CGFloat = 0
@@ -912,8 +914,11 @@ private struct MoviePosterGrid: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
+                Capsule()
+                    .fill(CinemaTheme.goldGradient)
+                    .frame(width: 24, height: 2)
                 Text("全部影片")
-                    .font(.title2.weight(.black))
+                    .font(.system(size: 24, weight: .bold, design: .serif))
                     .foregroundStyle(CinemaTheme.textPrimary)
 
                 if !movies.isEmpty {
@@ -931,11 +936,11 @@ private struct MoviePosterGrid: View {
                         .padding(.vertical, 7)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(canShuffle ? CinemaTheme.textPrimary : CinemaTheme.textTertiary)
-                .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 8))
+                .foregroundStyle(canShuffle ? CinemaTheme.accentHot : CinemaTheme.textTertiary)
+                .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(CinemaTheme.separator, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(CinemaTheme.separator, lineWidth: 0.8)
                 }
                 .disabled(!canShuffle)
                 .help(canShuffle ? "换一批全部影片" : "暂无更多全部影片")
@@ -949,13 +954,13 @@ private struct MoviePosterGrid: View {
                         }
                     }
             } else {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
                     ForEach(visibleMovies) { movie in
                         MoviePosterCard(
                             movie: movie,
                             isSelected: selectedMovieID == movie.id,
                             width: nil,
-                            posterHeight: 228,
+                            posterHeight: 236,
                             openMovie: openMovie,
                             showDetailPreview: showDetailPreview,
                             playMovie: playMovie
@@ -1034,17 +1039,17 @@ private struct SearchResultsGrid: View {
     let playMovie: (VodItem) -> Void
 
     private let columns = [
-        GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 16)
+        GridItem(.adaptive(minimum: 156, maximum: 196), spacing: 18)
     ]
 
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
             ForEach(movies) { movie in
                 MoviePosterCard(
                     movie: movie,
                     isSelected: selectedMovieID == movie.id,
                     width: nil,
-                    posterHeight: 228,
+                    posterHeight: 236,
                     openMovie: openMovie,
                     showDetailPreview: showDetailPreview,
                     playMovie: playMovie
@@ -1062,12 +1067,11 @@ private struct SearchResultsGrid: View {
         }
         .overlay {
             if movies.isEmpty && !isLoading {
-                ContentUnavailableView(
-                    "暂无结果",
-                    systemImage: "magnifyingglass",
-                    description: Text("换个关键词试试。")
+                LuxuryEmptyState(
+                    title: "没有匹配的影片",
+                    subtitle: "换一个关键词，或回到分类片库继续探索。",
+                    systemImage: "magnifyingglass"
                 )
-                .foregroundStyle(CinemaTheme.textSecondary)
             }
         }
     }
@@ -1094,11 +1098,11 @@ private struct AllMoviesLoadingHint: View {
 
             Spacer()
         }
-        .padding(14)
-        .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 8))
+        .padding(16)
+        .background(CinemaTheme.panelGradient, in: RoundedRectangle(cornerRadius: CinemaTheme.panelRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(CinemaTheme.separator, lineWidth: 1)
+            RoundedRectangle(cornerRadius: CinemaTheme.panelRadius, style: .continuous)
+                .stroke(CinemaTheme.panelBorder, lineWidth: 0.8)
         }
     }
 }
@@ -1148,50 +1152,71 @@ private struct MoviePosterCard: View {
             showDetailPreview?(movie, cardFrame)
             openMovie(movie)
         } label: {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 11) {
                 ZStack(alignment: .topTrailing) {
                     PosterView(url: movie.posterURL, width: posterWidth, height: posterHeight)
                         .frame(maxWidth: width ?? .infinity)
 
-                    if shouldShowFavoriteBadge {
-                        Image(systemName: "heart.fill")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.white)
-                            .padding(7)
-                            .background(.pink, in: Circle())
-                            .padding(8)
-                    }
-
                     LinearGradient(
-                        colors: [.clear, .black.opacity(0.78)],
+                        colors: [.clear, .black.opacity(0.84)],
                         startPoint: .center,
                         endPoint: .bottom
                     )
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .allowsHitTesting(false)
 
                     if isHovering {
-                        VStack {
-                            Spacer()
-                            HStack {
-                                Label("双击播放", systemImage: "play.fill")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 6)
-                                    .background(.black.opacity(0.72), in: Capsule())
-                                Spacer()
+                        ZStack {
+                            Color.black.opacity(0.16)
+                            ZStack {
+                                Circle()
+                                    .fill(.ultraThinMaterial)
+                                Circle()
+                                    .stroke(CinemaTheme.goldLine, lineWidth: 1)
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(CinemaTheme.accentHot)
+                                    .offset(x: 1)
                             }
-                            .padding(10)
+                            .frame(width: 46, height: 46)
                         }
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .transition(.opacity)
                         .allowsHitTesting(false)
                     }
+
+                    if shouldShowFavoriteBadge {
+                        Image(systemName: "heart.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(CinemaTheme.accentHot)
+                            .padding(8)
+                            .background(.ultraThinMaterial, in: Circle())
+                            .overlay { Circle().stroke(CinemaTheme.goldLine, lineWidth: 0.8) }
+                            .padding(8)
+                    }
+
+                    VStack {
+                        Spacer()
+                        HStack {
+                            if isHovering {
+                                Text("双击播放")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .tracking(0.6)
+                                    .foregroundStyle(CinemaTheme.textPrimary)
+                                    .padding(.horizontal, 9)
+                                    .frame(height: 24)
+                                    .background(.black.opacity(0.64), in: Capsule())
+                            }
+                            Spacer()
+                        }
+                        .padding(10)
+                    }
+                    .allowsHitTesting(false)
                 }
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text(movie.vodName)
-                        .font(.callout.weight(.bold))
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
                         .foregroundStyle(CinemaTheme.textPrimary)
                         .lineLimit(1)
 
@@ -1215,17 +1240,20 @@ private struct MoviePosterCard: View {
                 }
             }
             .frame(width: width)
-            .padding(8)
-            .background(cardBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .padding(7)
+            .background(cardBackground, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(isSelected ? CinemaTheme.accentHot.opacity(0.86) : Color.white.opacity(isHovering ? 0.18 : 0.07), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    .stroke(
+                        isSelected ? CinemaTheme.goldGradient : LinearGradient(colors: [Color.white.opacity(isHovering ? 0.16 : 0.055)], startPoint: .top, endPoint: .bottom),
+                        lineWidth: isSelected ? 1.25 : 0.8
+                    )
             }
-            .shadow(color: .black.opacity(isHovering ? 0.32 : 0.16), radius: isHovering ? 18 : 10, x: 0, y: isHovering ? 12 : 7)
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .shadow(color: .black.opacity(isHovering ? 0.42 : 0.22), radius: isHovering ? 22 : 12, x: 0, y: isHovering ? 14 : 8)
+            .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
         }
         .buttonStyle(.plain)
-        .scaleEffect(isHovering ? 1.025 : 1)
+        .scaleEffect(isHovering ? 1.018 : 1)
         .zIndex(isHovering ? 50 : 0)
         .background(cardFrameReader)
         .simultaneousGesture(
@@ -1258,7 +1286,7 @@ private struct MoviePosterCard: View {
         if isSelected {
             return AnyShapeStyle(
                 LinearGradient(
-                    colors: [CinemaTheme.accent.opacity(0.24), CinemaTheme.elevatedBackground],
+                    colors: [CinemaTheme.accent.opacity(0.16), CinemaTheme.elevatedBackground],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
@@ -1267,7 +1295,7 @@ private struct MoviePosterCard: View {
         if isHovering {
             return AnyShapeStyle(CinemaTheme.elevatedBackground)
         }
-        return AnyShapeStyle(Color.black.opacity(0.18))
+        return AnyShapeStyle(Color.black.opacity(0.16))
     }
 
     private var posterWidth: CGFloat {
@@ -1292,8 +1320,9 @@ private struct MovieCardDetailPopover: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
+                    LuxuryEyebrow(text: "Quick Look")
                     Text(movie.vodName)
-                        .font(.title3.weight(.black))
+                        .font(.system(size: 22, weight: .bold, design: .serif))
                         .foregroundStyle(CinemaTheme.textPrimary)
                         .lineLimit(2)
 
@@ -1307,10 +1336,10 @@ private struct MovieCardDetailPopover: View {
 
                 Label("双击播放", systemImage: "play.fill")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.black.opacity(0.76))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(CinemaTheme.accent, in: Capsule())
+                    .background(CinemaTheme.goldGradient, in: Capsule())
             }
 
             Text(movie.summary)
@@ -1326,13 +1355,13 @@ private struct MovieCardDetailPopover: View {
                 detailLine(title: "导演", value: movie.vodDirector)
             }
         }
-        .padding(18)
-        .background(CinemaTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(20)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: CinemaTheme.panelRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(CinemaTheme.accent.opacity(0.42), lineWidth: 1)
+            RoundedRectangle(cornerRadius: CinemaTheme.panelRadius, style: .continuous)
+                .stroke(CinemaTheme.panelBorder, lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.38), radius: 24, x: 0, y: 16)
+        .shadow(color: .black.opacity(0.5), radius: 30, x: 0, y: 18)
     }
 
     private var metadataText: String {
@@ -1400,8 +1429,9 @@ private struct FavoritesBrowserView: View {
             VStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("我的收藏", systemImage: "heart.fill")
-                            .font(.system(size: 34, weight: .black, design: .rounded))
+                        LuxuryEyebrow(text: "Private Collection", systemImage: "heart.fill")
+                        Text("我的收藏")
+                            .font(.system(size: 34, weight: .bold, design: .serif))
                             .foregroundStyle(CinemaTheme.textPrimary)
 
                         Text(favorites.items.isEmpty ? "收藏喜欢的影片后会出现在这里" : "\(favorites.items.count) 部常看内容")
@@ -1413,8 +1443,11 @@ private struct FavoritesBrowserView: View {
                 }
 
                 if favorites.items.isEmpty {
-                    ContentUnavailableView("暂无收藏", systemImage: "heart", description: Text("在播放页点击收藏即可加入这里。"))
-                        .foregroundStyle(CinemaTheme.textSecondary)
+                    LuxuryEmptyState(
+                        title: "尚未建立收藏",
+                        subtitle: "在影片详情中点亮爱心，逐步构建你的私人典藏。",
+                        systemImage: "heart"
+                    )
                         .frame(maxWidth: .infinity, minHeight: 360)
                 } else {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
@@ -1432,19 +1465,9 @@ private struct FavoritesBrowserView: View {
                     }
                 }
             }
-            .padding(24)
+            .padding(28)
         }
-        .background {
-            ZStack(alignment: .topTrailing) {
-                CinemaTheme.appBackground
-                RadialGradient(
-                    colors: [.pink.opacity(0.16), .clear],
-                    center: .topTrailing,
-                    startRadius: 40,
-                    endRadius: 620
-                )
-            }
-        }
+        .background(LuxuryBackdrop())
     }
 }
 
@@ -1455,23 +1478,26 @@ private struct ContinueWatchingRail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
+                Capsule()
+                    .fill(CinemaTheme.goldGradient)
+                    .frame(width: 24, height: 2)
                 Text("继续观看")
-                    .font(.title2.weight(.black))
+                    .font(.system(size: 24, weight: .bold, design: .serif))
                     .foregroundStyle(CinemaTheme.textPrimary)
                 Text("\(items.count) 部最近播放")
                     .font(.callout)
                     .foregroundStyle(CinemaTheme.textTertiary)
                 Spacer()
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 28)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 14) {
+                LazyHStack(spacing: 16) {
                     ForEach(items) { item in
                         WatchProgressCard(item: item, width: 252, openProgress: openProgress)
                     }
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 28)
                 .padding(.bottom, 4)
             }
         }
@@ -1493,8 +1519,9 @@ private struct ContinueWatchingBrowserView: View {
             VStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("继续观看", systemImage: "play.circle.fill")
-                            .font(.system(size: 34, weight: .black, design: .rounded))
+                        LuxuryEyebrow(text: "Continue Your Story", systemImage: "play.circle.fill")
+                        Text("继续观看")
+                            .font(.system(size: 34, weight: .bold, design: .serif))
                             .foregroundStyle(CinemaTheme.textPrimary)
 
                         Text(watchProgress.items.isEmpty ? "播放过的剧集会出现在这里" : "\(watchProgress.items.count) 部最近播放")
@@ -1506,8 +1533,11 @@ private struct ContinueWatchingBrowserView: View {
                 }
 
                 if watchProgress.items.isEmpty {
-                    ContentUnavailableView("暂无观看记录", systemImage: "play.circle", description: Text("开始播放任意剧集后，就能从这里继续。"))
-                        .foregroundStyle(CinemaTheme.textSecondary)
+                    LuxuryEmptyState(
+                        title: "等待第一段旅程",
+                        subtitle: "播放任意影片后，Xvideo 会为你保存离场时刻。",
+                        systemImage: "play.circle"
+                    )
                         .frame(maxWidth: .infinity, minHeight: 360)
                 } else {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
@@ -1519,7 +1549,7 @@ private struct ContinueWatchingBrowserView: View {
                                 Button("继续播放") {
                                     openProgress(item)
                                 }
-                                Button("移除记录") {
+                                Button("移除记录", role: .destructive) {
                                     watchProgress.remove(item)
                                 }
                             }
@@ -1527,19 +1557,9 @@ private struct ContinueWatchingBrowserView: View {
                     }
                 }
             }
-            .padding(24)
+            .padding(28)
         }
-        .background {
-            ZStack(alignment: .topTrailing) {
-                CinemaTheme.appBackground
-                RadialGradient(
-                    colors: [CinemaTheme.accent.opacity(0.18), .clear],
-                    center: .topTrailing,
-                    startRadius: 40,
-                    endRadius: 620
-                )
-            }
-        }
+        .background(LuxuryBackdrop())
     }
 }
 
@@ -1559,18 +1579,20 @@ private struct WatchProgressCard: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 7) {
-                        Image(systemName: "play.fill")
-                            .font(.caption.weight(.bold))
-                        Text("继续")
-                            .font(.caption.weight(.bold))
+                        Image(systemName: "sparkles")
+                            .font(.caption2.weight(.bold))
+                        Text("CONTINUE")
+                            .font(.system(size: 9, weight: .bold, design: .rounded))
+                            .tracking(1.2)
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(CinemaTheme.accentHot)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(CinemaTheme.accent, in: Capsule())
+                    .background(CinemaTheme.accent.opacity(0.12), in: Capsule())
+                    .overlay { Capsule().stroke(CinemaTheme.goldLine, lineWidth: 0.7) }
 
                     Text(item.item.vodName)
-                        .font(.headline.weight(.black))
+                        .font(.system(size: 17, weight: .bold, design: .serif))
                         .foregroundStyle(CinemaTheme.textPrimary)
                         .lineLimit(2)
 
@@ -1580,7 +1602,7 @@ private struct WatchProgressCard: View {
                         .lineLimit(1)
 
                     ProgressView(value: item.progressFraction ?? 0)
-                        .tint(CinemaTheme.accentHot)
+                        .tint(CinemaTheme.gold)
                         .opacity(item.progressFraction == nil ? 0.36 : 1)
 
                     Text(item.sourceName ?? item.playbackSourceName ?? "本地记录")
@@ -1591,15 +1613,16 @@ private struct WatchProgressCard: View {
 
                 Spacer(minLength: 0)
             }
-            .padding(12)
+            .padding(13)
             .frame(width: width)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
-            .background(cardBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(cardBackground, in: RoundedRectangle(cornerRadius: CinemaTheme.panelRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(Color.white.opacity(isHovering ? 0.18 : 0.08), lineWidth: 1)
+                RoundedRectangle(cornerRadius: CinemaTheme.panelRadius, style: .continuous)
+                    .stroke(isHovering ? CinemaTheme.goldLine : CinemaTheme.separator, lineWidth: 0.9)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .shadow(color: .black.opacity(isHovering ? 0.34 : 0.2), radius: isHovering ? 20 : 12, y: 10)
+            .contentShape(RoundedRectangle(cornerRadius: CinemaTheme.panelRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
@@ -1609,8 +1632,8 @@ private struct WatchProgressCard: View {
 
     private var cardBackground: some ShapeStyle {
         if isHovering {
-            return AnyShapeStyle(CinemaTheme.elevatedBackground)
+            return AnyShapeStyle(CinemaTheme.panelGradient)
         }
-        return AnyShapeStyle(CinemaTheme.panelBackground)
+        return AnyShapeStyle(Color.black.opacity(0.16))
     }
 }

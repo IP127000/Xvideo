@@ -99,6 +99,7 @@ struct VodAPIClient: Sendable {
         var sawReachableResponse = false
 
         for items in categoryProbes {
+            try Task.checkCancellation()
             do {
                 let response: VodListResponse = try await request(
                     source: source,
@@ -110,6 +111,7 @@ struct VodAPIClient: Sendable {
                     return categories
                 }
             } catch {
+                try propagateCancellation(error)
                 continue
             }
         }
@@ -153,6 +155,7 @@ struct VodAPIClient: Sendable {
         var listOnlyResult: SourceTestResult?
 
         for items in probes {
+            try Task.checkCancellation()
             do {
                 let response: VodListResponse = try await request(
                     source: source,
@@ -168,6 +171,7 @@ struct VodAPIClient: Sendable {
                     listOnlyResult = SourceTestResult(categoryCount: 0, itemCount: response.list.count)
                 }
             } catch {
+                try propagateCancellation(error)
                 continue
             }
         }
@@ -204,19 +208,12 @@ struct VodAPIClient: Sendable {
     }
 
     private func looksLikeXML(_ data: Data) -> Bool {
-        guard let preview = String(data: data.prefix(64), encoding: .utf8) else {
-            return false
-        }
-        return preview.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<")
+        normalizedPreview(data).hasPrefix("<")
     }
 
     private func looksLikeJSON(_ data: Data) -> Bool {
-        guard let preview = String(data: data.prefix(64), encoding: .utf8) else {
-            return false
-        }
-
-        let trimmedPreview = preview.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmedPreview.hasPrefix("{") || trimmedPreview.hasPrefix("[")
+        let preview = normalizedPreview(data)
+        return preview.hasPrefix("{") || preview.hasPrefix("[")
     }
 
     private func isUnsupportedSearchResponse(_ data: Data) -> Bool {
@@ -235,11 +232,30 @@ struct VodAPIClient: Sendable {
     }
 
     private func makeURL(_ url: URL, queryItems: [URLQueryItem]) -> URL {
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url
+        }
         var items = components.queryItems ?? []
         items.append(contentsOf: queryItems)
         components.queryItems = items
         return components.url ?? url
+    }
+
+    private func normalizedPreview(_ data: Data) -> String {
+        let preview = String(decoding: data.prefix(128), as: UTF8.self)
+        let ignoredCharacters = CharacterSet.whitespacesAndNewlines
+            .union(CharacterSet(charactersIn: "\u{feff}"))
+        return preview.trimmingCharacters(in: ignoredCharacters)
+    }
+
+    private func propagateCancellation(_ error: Error) throws {
+        if error is CancellationError {
+            throw error
+        }
+        if let urlError = error as? URLError, urlError.code == .cancelled {
+            throw error
+        }
+        try Task.checkCancellation()
     }
 
     private func appendFilterItems(to items: inout [URLQueryItem], year: String?, area: String?) {

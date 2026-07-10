@@ -43,17 +43,56 @@ final class DownloadManager: NSObject, ObservableObject {
         update(&tasks[index])
     }
 
-    private func destinationURL(for title: String, sourceURL: URL) -> URL {
-        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first!
+    private func destinationURL(for title: String, sourceURL: URL, suggestedFilename: String?) throws -> URL {
+        let fileManager = FileManager.default
+        let downloads = fileManager.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? fileManager.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true)
         let directory = downloads.appendingPathComponent("Xvideo", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
 
-        let ext = sourceURL.pathExtension.nilIfBlank ?? "mp4"
-        let safeName = title
-            .replacingOccurrences(of: "/", with: "-")
-            .replacingOccurrences(of: ":", with: "-")
-            .replacingOccurrences(of: "\\", with: "-")
-        return directory.appendingPathComponent(safeName).appendingPathExtension(ext)
+        let suggestedExtension = suggestedFilename
+            .map { URL(fileURLWithPath: $0).pathExtension }
+            .flatMap(\.nilIfBlank)
+        let ext = safeFileExtension(suggestedExtension ?? sourceURL.pathExtension)
+        let safeName = safeFileName(title)
+        let initialURL = directory.appendingPathComponent(safeName).appendingPathExtension(ext)
+
+        guard fileManager.fileExists(atPath: initialURL.path) else {
+            return initialURL
+        }
+
+        var suffix = 2
+        while suffix < 10_000 {
+            let candidate = directory
+                .appendingPathComponent("\(safeName) (\(suffix))")
+                .appendingPathExtension(ext)
+            if !fileManager.fileExists(atPath: candidate.path) {
+                return candidate
+            }
+            suffix += 1
+        }
+
+        return directory
+            .appendingPathComponent("\(safeName)-\(UUID().uuidString)")
+            .appendingPathExtension(ext)
+    }
+
+    private func safeFileName(_ rawName: String) -> String {
+        let invalidCharacters = CharacterSet(charactersIn: "/\\:?%*|\"<>")
+            .union(.controlCharacters)
+            .union(.newlines)
+        let components = rawName.components(separatedBy: invalidCharacters)
+        let sanitized = components
+            .filter { !$0.isEmpty }
+            .joined(separator: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return String((sanitized.nilIfBlank ?? "Xvideo").prefix(120))
+    }
+
+    private func safeFileExtension(_ rawExtension: String) -> String {
+        let normalized = rawExtension.lowercased().filter { $0.isLetter || $0.isNumber }
+        guard !normalized.isEmpty, normalized.count <= 10 else { return "mp4" }
+        return normalized
     }
 }
 
@@ -70,7 +109,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
         Task { @MainActor in
             guard let id = taskIDs[taskIdentifier] else { return }
             updateTask(id: id) {
-                $0.progress = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
+                $0.progress = min(max(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite), 0), 1)
             }
         }
     }
@@ -81,23 +120,45 @@ extension DownloadManager: URLSessionDownloadDelegate {
         didFinishDownloadingTo location: URL
     ) {
         let taskIdentifier = downloadTask.taskIdentifier
+        let suggestedFilename = downloadTask.response?.suggestedFilename
+        let stableLocation = FileManager.default.temporaryDirectory
+            .appendingPathComponent("xvideo-download-\(UUID().uuidString)")
+
+        do {
+            try FileManager.default.copyItem(at: location, to: stableLocation)
+        } catch {
+            Task { @MainActor in
+                defer { taskIDs.removeValue(forKey: taskIdentifier) }
+                guard let id = taskIDs[taskIdentifier] else { return }
+                updateTask(id: id) {
+                    $0.status = .failed(error.localizedDescription)
+                }
+            }
+            return
+        }
+
         Task { @MainActor in
+            defer { taskIDs.removeValue(forKey: taskIdentifier) }
             guard let id = taskIDs[taskIdentifier],
                   let taskInfo = tasks.first(where: { $0.id == id }) else {
+                try? FileManager.default.removeItem(at: stableLocation)
                 return
             }
 
-            let destination = destinationURL(for: taskInfo.title, sourceURL: taskInfo.sourceURL)
-            try? FileManager.default.removeItem(at: destination)
-
             do {
-                try FileManager.default.moveItem(at: location, to: destination)
+                let destination = try destinationURL(
+                    for: taskInfo.title,
+                    sourceURL: taskInfo.sourceURL,
+                    suggestedFilename: suggestedFilename
+                )
+                try FileManager.default.moveItem(at: stableLocation, to: destination)
                 updateTask(id: id) {
                     $0.progress = 1
                     $0.status = .finished
                     $0.localURL = destination
                 }
             } catch {
+                try? FileManager.default.removeItem(at: stableLocation)
                 updateTask(id: id) {
                     $0.status = .failed(error.localizedDescription)
                 }
@@ -113,6 +174,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
         guard let error else { return }
         let taskIdentifier = task.taskIdentifier
         Task { @MainActor in
+            defer { taskIDs.removeValue(forKey: taskIdentifier) }
             guard let id = taskIDs[taskIdentifier] else { return }
             updateTask(id: id) {
                 $0.status = .failed(error.localizedDescription)

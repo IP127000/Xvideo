@@ -31,6 +31,7 @@ enum PlaybackURLResolver {
     }
 
     private static func fetchText(from url: URL) async throws -> String {
+        let maximumHTMLBytes = 1_000_000
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.setValue(
@@ -38,8 +39,28 @@ enum PlaybackURLResolver {
             forHTTPHeaderField: "User-Agent"
         )
         request.setValue(url.deletingLastPathComponent().absoluteString, forHTTPHeaderField: "Referer")
+        request.setValue("bytes=0-\(maximumHTMLBytes - 1)", forHTTPHeaderField: "Range")
 
-        let (data, _) = try await URLSession.shared.data(for: request)
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200..<300).contains(httpResponse.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+
+        if let mimeType = httpResponse.mimeType?.lowercased(),
+           !mimeType.hasPrefix("text/"),
+           !mimeType.contains("html"),
+           !mimeType.contains("json"),
+           !mimeType.contains("javascript") {
+            throw URLError(.cannotDecodeContentData)
+        }
+
+        var data = Data()
+        data.reserveCapacity(min(httpResponse.expectedContentLength > 0 ? Int(httpResponse.expectedContentLength) : 64_000, maximumHTMLBytes))
+        for try await byte in bytes {
+            guard data.count < maximumHTMLBytes else { break }
+            data.append(byte)
+        }
         return String(data: data, encoding: .utf8) ?? ""
     }
 

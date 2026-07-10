@@ -11,39 +11,84 @@ struct SourceManagerView: View {
     @State private var isWorking = false
     @State private var statusText: String?
     @State private var statusIsError = false
+    @State private var pendingDeletion: VideoSource?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            header
+        ZStack {
+            LuxuryBackdrop()
 
-            HStack(alignment: .top, spacing: 16) {
-                sourceList
-                addSourcePanel
-            }
+            VStack(alignment: .leading, spacing: 22) {
+                header
 
-            if library.isSwitchingVideoSource || isWorking {
+                HStack(alignment: .top, spacing: 18) {
+                    sourceList
+                    addSourcePanel
+                }
+
                 HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("正在验证或切换数据源")
+                    Circle()
+                        .fill(isWorking || library.isSwitchingVideoSource ? CinemaTheme.gold : CinemaTheme.teal)
+                        .frame(width: 7, height: 7)
+
+                    Text(activityLabel)
                         .font(.caption)
                         .foregroundStyle(CinemaTheme.textSecondary)
+
+                    Spacer()
+
+                    Text("数据仅保存在本机")
+                        .font(.caption2)
+                        .foregroundStyle(CinemaTheme.textTertiary)
                 }
             }
+            .padding(26)
         }
-        .padding(22)
-        .frame(width: 820)
-        .background(CinemaTheme.appBackground)
+        .frame(width: 900, height: 570)
         .preferredColorScheme(.dark)
+        .confirmationDialog(
+            "删除视频源？",
+            isPresented: Binding(
+                get: { pendingDeletion != nil },
+                set: { if !$0 { pendingDeletion = nil } }
+            )
+        ) {
+            if let pendingDeletion {
+                Button("删除“\(pendingDeletion.name)”", role: .destructive) {
+                    let source = pendingDeletion
+                    self.pendingDeletion = nil
+                    Task { await library.deleteVideoSource(source) }
+                }
+            }
+            Button("取消", role: .cancel) {
+                pendingDeletion = nil
+            }
+        } message: {
+            if pendingDeletion?.id == library.activeVideoSourceID {
+                Text("这是当前片源。删除后将切换到其他可用片源，或返回未配置状态。")
+            } else {
+                Text("该操作只会删除片源配置，不会清除收藏和观看记录。")
+            }
+        }
     }
 
     private var header: some View {
-        HStack(alignment: .center) {
+        HStack(alignment: .center, spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(CinemaTheme.goldGradient)
+                Image(systemName: "server.rack")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Color.black.opacity(0.72))
+            }
+            .frame(width: 44, height: 44)
+            .shadow(color: CinemaTheme.accent.opacity(0.24), radius: 12, y: 7)
+
             VStack(alignment: .leading, spacing: 4) {
+                LuxuryEyebrow(text: "Private Source Vault")
                 Text("视频源")
-                    .font(.system(size: 28, weight: .black, design: .rounded))
+                    .font(.system(size: 29, weight: .bold, design: .serif))
                     .foregroundStyle(CinemaTheme.textPrimary)
-                Text("添加、测试并切换你自己的视频采集接口")
+                Text("连接、验证并管理你的私人媒体接口")
                     .font(.callout)
                     .foregroundStyle(CinemaTheme.textSecondary)
             }
@@ -54,23 +99,19 @@ struct SourceManagerView: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .bold))
-                    .frame(width: 32, height: 30)
+                    .font(.system(size: 13, weight: .bold))
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(CinemaTheme.textPrimary)
-            .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 8))
+            .buttonStyle(LuxuryIconButtonStyle())
+            .help("关闭")
         }
     }
 
     private var sourceList: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("已保存资源", systemImage: "server.rack")
-                .font(.headline)
-                .foregroundStyle(CinemaTheme.textPrimary)
+        VStack(alignment: .leading, spacing: 14) {
+            panelTitle("已保存片源", subtitle: "SOURCES", systemImage: "tray.full")
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+            ScrollView(showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 10) {
                     if library.videoSources.isEmpty {
                         emptySourceState
                     } else {
@@ -80,79 +121,96 @@ struct SourceManagerView: View {
                     }
                 }
             }
-            .frame(minHeight: 330, maxHeight: 390)
+            .frame(maxHeight: .infinity)
         }
-        .padding(14)
-        .frame(width: 390)
-        .background(CinemaTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(CinemaTheme.separator, lineWidth: 1)
-        }
+        .padding(18)
+        .frame(width: 405)
+        .frame(maxHeight: .infinity)
+        .luxuryPanel(cornerRadius: 20)
     }
 
     private var emptySourceState: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: "plus.rectangle.on.folder")
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(CinemaTheme.accentHot)
-            Text("还没有保存的视频源")
-                .font(.callout.weight(.semibold))
+        VStack(alignment: .leading, spacing: 11) {
+            ZStack {
+                Circle()
+                    .fill(CinemaTheme.accent.opacity(0.11))
+                Image(systemName: "plus.rectangle.on.folder")
+                    .font(.system(size: 20, weight: .light))
+                    .foregroundStyle(CinemaTheme.accentHot)
+            }
+            .frame(width: 48, height: 48)
+
+            Text("片源库还是空的")
+                .font(.system(size: 18, weight: .bold, design: .serif))
                 .foregroundStyle(CinemaTheme.textPrimary)
-            Text("Xvideo 不内置任何数据源，请添加你自己的采集接口。")
-                .font(.caption)
+            Text("Xvideo 不内置任何数据源。请在右侧添加你信任的采集接口。")
+                .font(.callout)
                 .foregroundStyle(CinemaTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 8))
+        .background(CinemaTheme.glassGradient, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(CinemaTheme.separator, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .stroke(CinemaTheme.separator, lineWidth: 0.8)
         }
     }
 
     private var addSourcePanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("添加资源", systemImage: "plus.circle")
-                .font(.headline)
-                .foregroundStyle(CinemaTheme.textPrimary)
+        VStack(alignment: .leading, spacing: 14) {
+            panelTitle("添加片源", subtitle: "NEW CONNECTION", systemImage: "plus")
 
-            TextField("名称", text: $name)
-                .textFieldStyle(.roundedBorder)
+            SourceField(title: "名称", placeholder: "例如：私人片库", systemImage: "textformat", text: $name)
+            SourceField(title: "网站地址", placeholder: "可选", systemImage: "globe", text: $homepageURL)
+            SourceField(title: "采集接口", placeholder: "https://…", systemImage: "link", text: $apiURL)
 
-            TextField("网站地址（可选）", text: $homepageURL)
-                .textFieldStyle(.roundedBorder)
+            VStack(alignment: .leading, spacing: 7) {
+                Text("接口格式")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .tracking(1.1)
+                    .foregroundStyle(CinemaTheme.textTertiary)
 
-            TextField("采集接口 URL", text: $apiURL)
-                .textFieldStyle(.roundedBorder)
-
-            Picker("格式", selection: $format) {
-                ForEach(VideoSourceFormat.allCases) { item in
-                    Text(item.title).tag(item)
+                Picker("格式", selection: $format) {
+                    ForEach(VideoSourceFormat.allCases) { item in
+                        Text(item.title).tag(item)
+                    }
                 }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .tint(CinemaTheme.accent)
             }
-            .pickerStyle(.segmented)
 
             if let statusText {
-                Text(statusText)
-                    .font(.caption)
-                    .foregroundStyle(statusIsError ? Color.red : CinemaTheme.textSecondary)
-                    .lineLimit(3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-                    .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 8))
+                HStack(alignment: .top, spacing: 9) {
+                    Image(systemName: statusIsError ? "exclamationmark.triangle.fill" : "checkmark.seal.fill")
+                        .foregroundStyle(statusIsError ? CinemaTheme.danger : CinemaTheme.teal)
+                    Text(statusText)
+                        .font(.caption)
+                        .foregroundStyle(statusIsError ? CinemaTheme.danger : CinemaTheme.textSecondary)
+                        .lineLimit(3)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(11)
+                .background(
+                    (statusIsError ? CinemaTheme.danger : CinemaTheme.teal).opacity(0.08),
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke((statusIsError ? CinemaTheme.danger : CinemaTheme.teal).opacity(0.24), lineWidth: 0.8)
+                }
             }
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 0)
 
-            HStack {
+            HStack(spacing: 10) {
                 Button {
                     Task { await testSource() }
                 } label: {
-                    Label("测试", systemImage: "checkmark.seal")
+                    Label("仅测试", systemImage: "checkmark.seal")
                 }
+                .buttonStyle(LuxurySecondaryButtonStyle())
                 .disabled(isWorking || apiURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
                 Spacer()
@@ -162,8 +220,7 @@ struct SourceManagerView: View {
                 } label: {
                     Label("测试并启用", systemImage: "plus.circle.fill")
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(CinemaTheme.accent)
+                .buttonStyle(LuxuryPrimaryButtonStyle())
                 .disabled(
                     isWorking ||
                     name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
@@ -171,22 +228,44 @@ struct SourceManagerView: View {
                 )
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 390)
-        .background(CinemaTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(CinemaTheme.separator, lineWidth: 1)
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .luxuryPanel(cornerRadius: 20)
+    }
+
+    private func panelTitle(_ title: String, subtitle: String, systemImage: String) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: systemImage)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(CinemaTheme.accentHot)
+                .frame(width: 28, height: 28)
+                .background(CinemaTheme.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+            Text(title)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(CinemaTheme.textPrimary)
+
+            Spacer()
+
+            Text(subtitle)
+                .font(.system(size: 8, weight: .bold, design: .rounded))
+                .tracking(1.4)
+                .foregroundStyle(CinemaTheme.textTertiary)
         }
     }
 
     private func sourceRow(_ source: VideoSource) -> some View {
         let isActive = source.id == library.activeVideoSourceID
 
-        return HStack(spacing: 12) {
-            Image(systemName: isActive ? "checkmark.circle.fill" : "server.rack")
-                .foregroundStyle(isActive ? CinemaTheme.accentHot : CinemaTheme.textSecondary)
-                .frame(width: 20)
+        return HStack(spacing: 11) {
+            ZStack {
+                Circle()
+                    .fill(isActive ? CinemaTheme.accent.opacity(0.15) : Color.white.opacity(0.04))
+                Image(systemName: isActive ? "checkmark" : "server.rack")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(isActive ? CinemaTheme.accentHot : CinemaTheme.textTertiary)
+            }
+            .frame(width: 32, height: 32)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
@@ -194,53 +273,65 @@ struct SourceManagerView: View {
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(CinemaTheme.textPrimary)
                         .lineLimit(1)
-                    if source.isBuiltIn {
-                        Text("内置")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(CinemaTheme.accent.opacity(0.16), in: Capsule())
+                    if isActive {
+                        Text("当前")
+                            .font(.system(size: 9, weight: .bold, design: .rounded))
                             .foregroundStyle(CinemaTheme.accentHot)
                     }
                 }
-                Text(source.apiURL.absoluteString)
-                    .font(.caption)
+                Text(source.apiURL.host ?? source.apiURL.absoluteString)
+                    .font(.caption2)
                     .foregroundStyle(CinemaTheme.textTertiary)
                     .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
-            if isActive {
-                Text("当前")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(CinemaTheme.accentHot)
-            } else {
+            if !isActive {
                 Button {
                     Task { await library.selectVideoSource(source) }
                 } label: {
-                    Image(systemName: "play.circle")
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .frame(width: 28, height: 28)
                 }
-                .disabled(library.isSwitchingVideoSource)
+                .buttonStyle(.plain)
+                .foregroundStyle(CinemaTheme.accentHot)
+                .background(CinemaTheme.accent.opacity(0.1), in: Circle())
+                .disabled(library.isSwitchingVideoSource || isWorking)
                 .help("启用")
             }
 
             if !source.isBuiltIn {
                 Button(role: .destructive) {
-                    Task { await library.deleteVideoSource(source) }
+                    pendingDeletion = source
                 } label: {
                     Image(systemName: "trash")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.plain)
+                .foregroundStyle(CinemaTheme.danger.opacity(0.82))
+                .disabled(library.isSwitchingVideoSource || isWorking)
                 .help("删除")
             }
         }
-        .padding(10)
-        .background(isActive ? CinemaTheme.accent.opacity(0.13) : CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 8))
+        .padding(11)
+        .background(
+            isActive ? CinemaTheme.accent.opacity(0.08) : Color.black.opacity(0.14),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
         .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(isActive ? CinemaTheme.accent.opacity(0.45) : CinemaTheme.separator, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(isActive ? CinemaTheme.goldLine : CinemaTheme.separator, lineWidth: 0.8)
         }
+    }
+
+    private var activityLabel: String {
+        if isWorking || library.isSwitchingVideoSource {
+            return "正在验证连接，请稍候…"
+        }
+        return library.hasActiveVideoSource ? "片源连接正常" : "等待配置片源"
     }
 
     private func testSource() async {
@@ -270,6 +361,7 @@ struct SourceManagerView: View {
         action: () async throws -> SourceTestResult
     ) async {
         isWorking = true
+        statusText = nil
         defer { isWorking = false }
 
         do {
@@ -286,5 +378,43 @@ struct SourceManagerView: View {
             statusIsError = true
             statusText = error.localizedDescription
         }
+    }
+}
+
+private struct SourceField: View {
+    let title: String
+    let placeholder: String
+    let systemImage: String
+    @Binding var text: String
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title)
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .tracking(1.1)
+                .foregroundStyle(CinemaTheme.textTertiary)
+
+            HStack(spacing: 9) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(isFocused ? CinemaTheme.accentHot : CinemaTheme.textTertiary)
+                    .frame(width: 17)
+
+                TextField(placeholder, text: $text)
+                    .textFieldStyle(.plain)
+                    .font(.callout)
+                    .foregroundStyle(CinemaTheme.textPrimary)
+                    .focused($isFocused)
+            }
+            .padding(.horizontal, 11)
+            .frame(height: 39)
+            .background(Color.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .stroke(isFocused ? CinemaTheme.goldLine : CinemaTheme.separator, lineWidth: isFocused ? 1.1 : 0.8)
+            }
+        }
+        .animation(.easeOut(duration: 0.14), value: isFocused)
     }
 }
