@@ -36,12 +36,26 @@ enum SourceParser {
             guard pieces.count >= 2 else { return nil }
             let title = pieces[0].trimmingCharacters(in: .whitespacesAndNewlines)
             let urlString = pieces.dropFirst().joined(separator: "$")
-            guard let encoded = urlString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-                  let url = URL(string: encoded) else {
+            guard let url = mediaURL(from: urlString) else {
                 return nil
             }
             return Episode(title: title.isEmpty ? "未命名" : title, url: url)
         }
+    }
+
+    private static func mediaURL(from rawValue: String) -> URL? {
+        var value = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.hasPrefix("//") {
+            value = "https:\(value)"
+        }
+
+        guard let url = URL(string: value),
+              let scheme = url.scheme?.lowercased(),
+              ["http", "https"].contains(scheme),
+              url.host?.isEmpty == false else {
+            return nil
+        }
+        return url
     }
 
     private static func readableSourceName(_ raw: String) -> String {

@@ -13,15 +13,14 @@ struct ContentView: View {
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            CinemaTheme.appBackground
-                .ignoresSafeArea()
+            LuxuryBackdrop()
 
             HSplitView {
                 CinematicSidebarView(
                     searchDraft: $searchDraft,
                     selectedSection: $selectedSection
                 )
-                .frame(minWidth: 230, idealWidth: 252, maxWidth: 300)
+                .frame(minWidth: 252, idealWidth: 278, maxWidth: 320)
 
                 ZStack {
                     MediaBrowserView(
@@ -36,6 +35,7 @@ struct ContentView: View {
                     )
                     .opacity(route == .browse ? 1 : 0)
                     .allowsHitTesting(route == .browse)
+                    .scaleEffect(route == .browse ? 1 : 0.992)
 
                     if route == .watch {
                         MovieDetailView(
@@ -46,13 +46,14 @@ struct ContentView: View {
                         .transition(.opacity.combined(with: .move(edge: .trailing)))
                     }
                 }
-                .frame(minWidth: 780)
+                .frame(minWidth: 860)
+                .background(LuxuryBackdrop())
             }
         }
         .preferredColorScheme(.dark)
         .overlay(alignment: .bottomTrailing) {
             DownloadShelfView()
-                .padding(18)
+                .padding(22)
         }
         .onChange(of: library.selectedMovie?.id) { _, _ in
             selectPreferredPlayback(for: library.selectedMovie)
@@ -66,7 +67,7 @@ struct ContentView: View {
         .onChange(of: selectedSection) { _, _ in
             route = .browse
         }
-        .animation(.easeInOut(duration: 0.22), value: route)
+        .animation(.snappy(duration: 0.34, extraBounce: 0.02), value: route)
     }
 
     private func selectPreferredPlayback(for movie: VodItem?) {

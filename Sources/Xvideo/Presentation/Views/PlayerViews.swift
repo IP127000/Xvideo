@@ -19,12 +19,12 @@ struct PlayerPanel: View {
     @StateObject private var queuePlayer = QueuePlaybackController()
     @State private var currentURL: URL?
     @StateObject private var navigationState = PlaybackNavigationState()
-    @State private var progressTimer = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
+    @State private var progressTimer = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
     private let skipInterval: TimeInterval = 15
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(.black)
 
             if let episode {
@@ -39,23 +39,30 @@ struct PlayerPanel: View {
                         )
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(playerTopBar(episode: episode), alignment: .top)
             } else {
-                VStack(spacing: 10) {
-                    Image(systemName: "play.rectangle")
-                        .font(.system(size: 46, weight: .light))
-                    Text("选择一集开始播放")
-                        .font(.headline)
+                VStack(spacing: 14) {
+                    ZStack {
+                        Circle()
+                            .stroke(CinemaTheme.goldLine, lineWidth: 1)
+                            .frame(width: 74, height: 74)
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 25, weight: .light))
+                            .foregroundStyle(CinemaTheme.accentHot)
+                            .offset(x: 2)
+                    }
+                    Text("选择一集，开始放映")
+                        .font(.system(size: 19, weight: .bold, design: .serif))
                 }
                 .foregroundStyle(.white.opacity(0.82))
             }
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(CinemaTheme.panelBorder, lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.36), radius: 26, x: 0, y: 16)
+        .shadow(color: .black.opacity(0.5), radius: 30, x: 0, y: 18)
         .onAppear {
             syncNavigationState()
             configureQueuePlayer()
@@ -93,7 +100,8 @@ struct PlayerPanel: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(.black.opacity(0.62), in: Capsule())
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay { Capsule().stroke(CinemaTheme.goldLine, lineWidth: 0.7) }
 
             Spacer()
 
@@ -144,8 +152,12 @@ struct PlayerPanel: View {
                 .instantTooltip("打开播放窗口")
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 8))
+            .foregroundStyle(CinemaTheme.textPrimary)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(CinemaTheme.separator, lineWidth: 0.8)
+            }
         }
         .padding(12)
     }
@@ -746,6 +758,7 @@ private struct MacWebVideoPlayer: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let webView = WKWebView(frame: .zero, configuration: Self.makeConfiguration())
         webView.allowsBackForwardNavigationGestures = false
+        webView.allowsLinkPreview = false
         webView.setValue(false, forKey: "drawsBackground")
         webView.load(Self.request(for: url))
         return webView
@@ -765,7 +778,7 @@ private struct MacWebVideoPlayer: NSViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.allowsAirPlayForMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
-        configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         return configuration
     }
 
@@ -847,7 +860,8 @@ private struct FullscreenPlaybackBar: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(.black.opacity(0.64), in: Capsule())
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay { Capsule().stroke(CinemaTheme.goldLine, lineWidth: 0.7) }
 
             Spacer()
 
@@ -881,8 +895,12 @@ private struct FullscreenPlaybackBar: View {
                 .instantTooltip(navigationState.nextEpisode.map { "下一集：\($0.title)" } ?? "没有下一集")
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            .background(.black.opacity(0.64), in: RoundedRectangle(cornerRadius: 8))
+            .foregroundStyle(CinemaTheme.textPrimary)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(CinemaTheme.separator, lineWidth: 0.8)
+            }
         }
         .padding(16)
     }
@@ -959,6 +977,9 @@ private final class FullscreenPlayerWindow: NSObject, NSWindowDelegate {
         window?.contentView = nil
         window?.close()
         window = nil
+        if Self.current === self {
+            Self.current = nil
+        }
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -1016,6 +1037,9 @@ private final class FullscreenWebPlayerWindow: NSObject, NSWindowDelegate {
         window?.contentView = nil
         window?.close()
         window = nil
+        if Self.current === self {
+            Self.current = nil
+        }
     }
 
     func windowWillClose(_ notification: Notification) {

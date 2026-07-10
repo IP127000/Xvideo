@@ -146,7 +146,8 @@ final class LibraryViewModel: ObservableObject {
     }
 
     var filterYears: [String] {
-        ["", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018"]
+        let currentYear = Calendar.current.component(.year, from: Date())
+        return [""] + (0..<10).map { String(currentYear - $0) }
     }
 
     var filterAreas: [String] {
@@ -392,7 +393,7 @@ final class LibraryViewModel: ObservableObject {
         await loadOnlineList(reset: true)
     }
 
-    func showFavorites(_ favorites: [FavoriteMovie]) async {
+    func showFavorites() {
         searchText = ""
         selectedCategory = nil
         filterCategory = nil
@@ -400,14 +401,12 @@ final class LibraryViewModel: ObservableObject {
         filterArea = ""
         contentMode = .preview
         errorMessage = nil
-
-        if let first = favorites.first {
-            await selectFavorite(first)
-        } else {
-            detailRequestID = UUID()
-            selectedMovie = nil
-            detailMovie = nil
-        }
+        listRequestID = UUID()
+        detailRequestID = UUID()
+        isLoadingList = false
+        isLoadingDetail = false
+        selectedMovie = nil
+        detailMovie = nil
     }
 
     func search() async {
@@ -593,7 +592,8 @@ final class LibraryViewModel: ObservableObject {
                 detailMovie = nil
             }
         } else {
-            movies.append(contentsOf: libraryPage.items)
+            var seenIDs = Set(movies.map(\.id))
+            movies.append(contentsOf: libraryPage.items.filter { seenIDs.insert($0.id).inserted })
         }
     }
 
@@ -602,6 +602,7 @@ final class LibraryViewModel: ObservableObject {
         movies = []
         selectedMovie = nil
         detailMovie = nil
+        isLoadingDetail = false
         page = 1
         pageCount = 1
         total = 0
@@ -690,7 +691,23 @@ final class LibraryViewModel: ObservableObject {
     }
 
     private func normalizedURLString(_ url: URL) -> String {
-        url.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")).lowercased()
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url.absoluteString
+        }
+
+        components.scheme = components.scheme?.lowercased()
+        components.host = components.host?.lowercased()
+        components.fragment = nil
+
+        if components.path.count > 1 {
+            components.path = components.path.replacingOccurrences(
+                of: #"/+$"#,
+                with: "",
+                options: .regularExpression
+            )
+        }
+
+        return components.string ?? url.absoluteString
     }
 
     private func persistVideoSources() {

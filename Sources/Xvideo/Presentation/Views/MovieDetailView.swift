@@ -54,7 +54,7 @@ struct MovieDetailView: View {
         Group {
             if let movie {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 22) {
                         PlayerPageHeader(
                             movie: movie,
                             selectedEpisode: selectedEpisode,
@@ -75,7 +75,7 @@ struct MovieDetailView: View {
                             didAdvanceToEpisode: { selectedEpisode = $0 },
                             didUpdateWatchProgress: recordWatchProgress
                         )
-                        .frame(minHeight: 420, idealHeight: 500)
+                        .frame(minHeight: 440, idealHeight: 520)
 
                         DetailHeroSection(
                             movie: movie,
@@ -94,7 +94,7 @@ struct MovieDetailView: View {
                             downloadSection(movie)
                         }
                     }
-                    .padding(22)
+                    .padding(28)
                 }
                 .background(detailBackdrop(for: movie))
             } else {
@@ -123,7 +123,7 @@ struct MovieDetailView: View {
                     } label: {
                         Label("上一集", systemImage: "backward.end.fill")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(LuxurySecondaryButtonStyle(compact: true))
                     .help("播放上一集：\(previousEpisode.title)")
                 }
 
@@ -133,8 +133,7 @@ struct MovieDetailView: View {
                     } label: {
                         Label("下一集", systemImage: "forward.end.fill")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(CinemaTheme.accent)
+                    .buttonStyle(LuxuryPrimaryButtonStyle(compact: true))
                     .help("播放下一集：\(nextEpisode.title)")
                 }
 
@@ -169,16 +168,21 @@ struct MovieDetailView: View {
     }
 
     private func detailBackdrop(for movie: VodItem) -> some View {
-        ZStack(alignment: .topTrailing) {
-            CinemaTheme.appBackground
-            RadialGradient(
-                colors: [CinemaTheme.accent.opacity(favorites.isFavorite(movie, sourceID: library.activeVideoSourceID) ? 0.28 : 0.18), .clear],
-                center: .topTrailing,
-                startRadius: 20,
-                endRadius: 520
-            )
-            .allowsHitTesting(false)
+        ZStack(alignment: .top) {
+            LuxuryBackdrop()
+
+            MovieArtworkBackdrop(url: movie.posterURL)
+                .frame(height: 620)
+                .opacity(0.1)
+                .mask(
+                    LinearGradient(
+                        colors: [.white, .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
         }
+        .allowsHitTesting(false)
     }
 
     private func playPreviousEpisode() {
@@ -226,21 +230,16 @@ private struct PlayerPageHeader: View {
             Button(action: dismissToBrowser) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 16, weight: .bold))
-                    .frame(width: 38, height: 34)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(CinemaTheme.textPrimary)
-            .background(CinemaTheme.elevatedBackground, in: RoundedRectangle(cornerRadius: 8))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(CinemaTheme.separator, lineWidth: 1)
-            }
+            .buttonStyle(LuxuryIconButtonStyle())
             .help("返回浏览")
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 5) {
+                LuxuryEyebrow(text: "Now Presenting")
+
                 Text(movie.vodName)
-                    .font(.system(size: 30, weight: .black, design: .rounded))
+                    .font(.system(size: 30, weight: .bold, design: .serif))
                     .foregroundStyle(CinemaTheme.textPrimary)
                     .lineLimit(1)
                     .textSelection(.enabled)
@@ -269,20 +268,32 @@ private struct DetailHeroSection: View {
     let toggleFavorite: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
-            PosterView(url: movie.posterURL, width: 172, height: 244)
+        HStack(alignment: .top, spacing: 22) {
+            ZStack(alignment: .bottom) {
+                PosterView(url: movie.posterURL, width: 184, height: 262)
 
-            VStack(alignment: .leading, spacing: 13) {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.72)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                LuxuryEyebrow(text: "Xvideo Selection")
+                    .padding(.bottom, 14)
+            }
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 9) {
                         Text(movie.vodName)
-                            .font(.system(size: 34, weight: .black, design: .rounded))
+                            .font(.system(size: 35, weight: .bold, design: .serif))
                             .foregroundStyle(CinemaTheme.textPrimary)
                             .lineLimit(2)
                             .textSelection(.enabled)
 
                         HStack(spacing: 8) {
-                            Badge(text: movie.vodRemarks ?? "未知进度", color: CinemaTheme.accent)
+                            Badge(text: movie.vodRemarks ?? "待更新", color: CinemaTheme.accentHot)
                             Badge(text: "评分 \(movie.scoreText)", color: CinemaTheme.gold)
                             if let typeName = movie.typeName?.nilIfBlank {
                                 Badge(text: typeName, color: CinemaTheme.blue)
@@ -292,21 +303,30 @@ private struct DetailHeroSection: View {
 
                     Spacer()
 
-                    VStack(alignment: .trailing, spacing: 8) {
-                        Button {
-                            toggleFavorite()
-                        } label: {
-                            Label(isFavorite ? "已收藏" : "收藏", systemImage: isFavorite ? "heart.fill" : "heart")
+                    VStack(alignment: .trailing, spacing: 10) {
+                        if isFavorite {
+                            Button {
+                                toggleFavorite()
+                            } label: {
+                                Label("已收藏", systemImage: "heart.fill")
+                            }
+                            .buttonStyle(LuxurySecondaryButtonStyle(compact: true))
+                        } else {
+                            Button {
+                                toggleFavorite()
+                            } label: {
+                                Label("加入收藏", systemImage: "heart")
+                            }
+                            .buttonStyle(LuxuryPrimaryButtonStyle(compact: true))
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(isFavorite ? .pink : CinemaTheme.accent)
-                        .help(isFavorite ? "取消收藏" : "加入收藏")
 
                         if isLoadingDetail {
                             ProgressView()
                                 .controlSize(.small)
+                                .tint(CinemaTheme.accentHot)
                         }
                     }
+                    .help(isFavorite ? "取消收藏" : "加入收藏")
                 }
 
                 MetadataLine(movie: movie)
@@ -320,25 +340,22 @@ private struct DetailHeroSection: View {
                             .lineLimit(1)
                     }
                     .foregroundStyle(CinemaTheme.accentHot)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(CinemaTheme.accentHot.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 11)
+                    .frame(height: 32)
+                    .background(CinemaTheme.accent.opacity(0.11), in: Capsule())
+                    .overlay { Capsule().stroke(CinemaTheme.goldLine, lineWidth: 0.7) }
                 }
 
                 Text(movie.summary)
-                    .font(.body)
+                    .font(.system(size: 14, weight: .regular, design: .rounded))
                     .foregroundStyle(CinemaTheme.textSecondary)
-                    .lineSpacing(5)
+                    .lineSpacing(6)
                     .textSelection(.enabled)
                     .lineLimit(8)
             }
         }
-        .padding(16)
-        .background(CinemaTheme.glassGradient, in: RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(CinemaTheme.separator, lineWidth: 1)
-        }
+        .padding(20)
+        .luxuryPanel(cornerRadius: 22, highlighted: isFavorite)
     }
 }
 
@@ -372,17 +389,24 @@ private struct DetailSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(title, systemImage: systemImage)
-                .font(.title3.weight(.bold))
-                .foregroundStyle(CinemaTheme.textPrimary)
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(CinemaTheme.accent.opacity(0.11))
+                    Image(systemName: systemImage)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(CinemaTheme.accentHot)
+                }
+                .frame(width: 32, height: 32)
+
+                Text(title)
+                    .font(.system(size: 20, weight: .bold, design: .serif))
+                    .foregroundStyle(CinemaTheme.textPrimary)
+            }
             content
         }
-        .padding(16)
-        .background(CinemaTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(CinemaTheme.separator, lineWidth: 1)
-        }
+        .padding(18)
+        .luxuryPanel()
     }
 }
 
@@ -412,14 +436,14 @@ private struct EpisodeGrid: View {
                         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(isSelected ? .white : CinemaTheme.textPrimary)
+                .foregroundStyle(isSelected ? Color.black.opacity(0.78) : CinemaTheme.textPrimary)
                 .background(
-                    isSelected ? AnyShapeStyle(CinemaTheme.redGradient) : AnyShapeStyle(CinemaTheme.elevatedBackground),
-                    in: RoundedRectangle(cornerRadius: 8)
+                    isSelected ? AnyShapeStyle(CinemaTheme.goldGradient) : AnyShapeStyle(CinemaTheme.elevatedBackground),
+                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
                 )
                 .overlay {
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(isSelected ? Color.white.opacity(0.12) : CinemaTheme.separator, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .stroke(isSelected ? Color.white.opacity(0.2) : CinemaTheme.separator, lineWidth: 0.8)
                 }
             }
         }
@@ -429,17 +453,12 @@ private struct EpisodeGrid: View {
 private struct EmptyDetailState: View {
     var body: some View {
         ZStack {
-            CinemaTheme.appBackground
-            VStack(spacing: 14) {
-                Image(systemName: "film.stack")
-                    .font(.system(size: 52, weight: .light))
-                Text("等待加载")
-                    .font(.title2.bold())
-                Text("选择一部影片后，这里会显示详情和播放器。")
-                    .font(.callout)
-                    .foregroundStyle(CinemaTheme.textSecondary)
-            }
-            .foregroundStyle(CinemaTheme.textPrimary)
+            LuxuryBackdrop()
+            LuxuryEmptyState(
+                title: "等待开场",
+                subtitle: "选择一部影片后，这里会呈现详情、剧集与播放器。",
+                systemImage: "film.stack"
+            )
         }
     }
 }

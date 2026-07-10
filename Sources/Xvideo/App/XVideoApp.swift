@@ -14,13 +14,14 @@ struct XVideoApp: App {
                 .environmentObject(downloads)
                 .environmentObject(favorites)
                 .environmentObject(watchProgress)
-                .frame(minWidth: 1280, minHeight: 780)
+                .frame(minWidth: 1240, minHeight: 760)
                 .task {
                     await library.loadInitialData()
                     library.startPeriodicRefresh()
                 }
         }
         .windowStyle(.titleBar)
+        .defaultSize(width: 1440, height: 900)
         .commands {
             CommandGroup(after: .newItem) {
                 Button("刷新") {
